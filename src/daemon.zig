@@ -21,9 +21,8 @@ const State = struct {
     gpa: Allocator,
     client: *Client,
     gfx: *Gfx,
-    panel: ?*Panel = null,
 
-    visible: bool = false,
+    panel: ?*Panel = null,
     quit: bool = false,
 
     fn show(self: *State) bool {
