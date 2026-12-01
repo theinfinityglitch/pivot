@@ -9,6 +9,7 @@ const ipc = @import("ipc.zig");
 const Client = @import("client.zig").Client;
 const Panel = @import("panel.zig").Panel;
 const Gfx = @import("gfx.zig").Gfx;
+const Config = @import("config.zig").Config;
 
 var wake_fd: posix.fd_t = -1;
 
@@ -21,13 +22,14 @@ const State = struct {
     gpa: Allocator,
     client: *Client,
     gfx: *Gfx,
+    config: *Config,
 
     panel: ?*Panel = null,
     quit: bool = false,
 
     fn show(self: *State) bool {
         if (self.panel != null) return true;
-        self.panel = Panel.create(self.gpa, self.client, self.gfx) catch |err| {
+        self.panel = Panel.create(self.gpa, self.client, self.gfx, self.config) catch |err| {
             log.err("could not open the panel: {t}", .{err});
             return false;
         };
@@ -96,7 +98,9 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
     defer server.deinit(); // closes the listener and removes the socket file
     log.info("listening on {s}", .{path});
 
-    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx };
+    var config: Config = .{};
+
+    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = &config };
     defer state.hide();
 
     while (!state.quit) {

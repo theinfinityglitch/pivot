@@ -9,10 +9,12 @@ const egl = @import("egl.zig");
 const gl = @import("gl");
 const Client = @import("client.zig").Client;
 const Gfx = @import("gfx.zig").Gfx;
+const Config = @import("config.zig").Config;
 
 pub const Panel = struct {
     gpa: Allocator,
     gfx: *Gfx,
+    config: *Config,
 
     surface: *wl.Surface,
     layer_surface: *zwlr.LayerSurfaceV1,
@@ -21,8 +23,6 @@ pub const Panel = struct {
     configured: bool = false,
     closed: bool = false,
     needs_redraw: bool = false,
-    width: u32 = 640,
-    height: u32 = 360,
 
     const Target = struct {
         window: *wl.EglWindow,
@@ -31,17 +31,17 @@ pub const Panel = struct {
         height: u32,
     };
 
-    pub fn create(gpa: Allocator, client: *Client, gfx: *Gfx) !*Panel {
+    pub fn create(gpa: Allocator, client: *Client, gfx: *Gfx, config: *Config) !*Panel {
         const panel = try gpa.create(Panel);
         errdefer gpa.destroy(panel);
 
         const surface = try client.compositor.createSurface();
         errdefer surface.destroy();
 
-        const layer_surface = try client.layer_shell.getLayerSurface(surface, null, .overlay, "pivot");
+        const layer_surface = try client.layer_shell.getLayerSurface(surface, null, .overlay, config.panel.namespace);
         errdefer layer_surface.destroy();
 
-        panel.* = .{ .gpa = gpa, .gfx = gfx, .surface = surface, .layer_surface = layer_surface };
+        panel.* = .{ .gpa = gpa, .gfx = gfx, .config = config, .surface = surface, .layer_surface = layer_surface };
         layer_surface.setListener(*Panel, layerSurfaceListener, panel);
 
         layer_surface.setSize(640, 360);
@@ -72,10 +72,10 @@ pub const Panel = struct {
         if (self.target == null) try self.createTarget();
         const target = &self.target.?;
 
-        if (target.width != self.width or target.height != self.height) {
-            target.window.resize(@intCast(self.width), @intCast(self.height), 0, 0);
-            target.width = self.width;
-            target.height = self.height;
+        if (target.width != self.config.panel.width or target.height != self.config.panel.height) {
+            target.window.resize(@intCast(self.config.panel.width), @intCast(self.config.panel.height), 0, 0);
+            target.width = self.config.panel.width;
+            target.height = self.config.panel.height;
         }
 
         gl.Viewport(0, 0, @intCast(target.width), @intCast(target.height));
@@ -86,20 +86,29 @@ pub const Panel = struct {
     }
 
     fn createTarget(self: *Panel) !void {
-        const window = try wl.EglWindow.create(self.surface, @intCast(self.width), @intCast(self.height));
+        const window = try wl.EglWindow.create(
+            self.surface,
+            @intCast(self.config.panel.width),
+            @intCast(self.config.panel.height),
+        );
         errdefer window.destroy();
         const surface = try self.gfx.createSurface(window);
         errdefer self.gfx.destroySurface(surface);
         try self.gfx.bind(surface);
-        self.target = .{ .window = window, .surface = surface, .width = self.width, .height = self.height };
+        self.target = .{
+            .window = window,
+            .surface = surface,
+            .width = self.config.panel.width,
+            .height = self.config.panel.height,
+        };
     }
 };
 
 fn layerSurfaceListener(layer_surface: *zwlr.LayerSurfaceV1, event: zwlr.LayerSurfaceV1.Event, panel: *Panel) void {
     switch (event) {
         .configure => |c| {
-            panel.width = if (c.width != 0) c.width else 640;
-            panel.height = if (c.height != 0) c.height else 360;
+            panel.config.panel.width = if (c.width != 0) c.width else 640;
+            panel.config.panel.height = if (c.height != 0) c.height else 360;
             layer_surface.ackConfigure(c.serial);
             panel.configured = true;
             panel.needs_redraw = true;
