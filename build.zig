@@ -52,7 +52,7 @@ pub fn build(b: *std.Build) void {
 
     run_cmd.addPassthruArgs();
     const exe_tests = b.addTest(.{
-        .root_module = exe.root_module,
+        .root_module = exe_mod,
     });
 
     const run_exe_tests = b.addRunArtifact(exe_tests);
