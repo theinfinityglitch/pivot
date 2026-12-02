@@ -44,7 +44,7 @@ pub const Panel = struct {
         panel.* = .{ .gpa = gpa, .gfx = gfx, .config = config, .surface = surface, .layer_surface = layer_surface };
         layer_surface.setListener(*Panel, layerSurfaceListener, panel);
 
-        layer_surface.setSize(640, 360);
+        layer_surface.setSize(config.panel.width, config.panel.height);
         layer_surface.setAnchor(.{});
         layer_surface.setExclusiveZone(-1);
         layer_surface.setKeyboardInteractivity(.on_demand);
@@ -105,10 +105,12 @@ pub const Panel = struct {
 };
 
 fn layerSurfaceListener(layer_surface: *zwlr.LayerSurfaceV1, event: zwlr.LayerSurfaceV1.Event, panel: *Panel) void {
+    const default_config: Config = .{};
+
     switch (event) {
         .configure => |c| {
-            panel.config.panel.width = if (c.width != 0) c.width else 640;
-            panel.config.panel.height = if (c.height != 0) c.height else 360;
+            panel.config.panel.width = if (c.width != 0) c.width else default_config.panel.width;
+            panel.config.panel.height = if (c.height != 0) c.height else default_config.panel.height;
             layer_surface.ackConfigure(c.serial);
             panel.configured = true;
             panel.needs_redraw = true;

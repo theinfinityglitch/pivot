@@ -98,9 +98,11 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
     defer server.deinit(); // closes the listener and removes the socket file
     log.info("listening on {s}", .{path});
 
-    var config: Config = .{};
+    const config: *Config = try gpa.create(Config);
+    defer gpa.destroy(config);
+    config.* = .{ .panel = .{ .height = 960 } };
 
-    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = &config };
+    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = config };
     defer state.hide();
 
     while (!state.quit) {
