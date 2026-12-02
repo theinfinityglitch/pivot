@@ -20,7 +20,7 @@ Being fully customizable using CSS and custom plugins, this is a ultimate build 
 - [x] Message handling via IPC
 - [x] Make a binding for EGL
 - [x] Open a basic layer shell client and clear it with OpenGL
-- [ ] Scan for the Lua config entry file (init.lua)
+- [x] Scan for the Lua config entry file (init.lua)
 - [ ] Start a LuaJIT VM for the config
 - [ ] Implement a interface framework
 - [ ] Integrate the Lua API

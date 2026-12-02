@@ -4,10 +4,11 @@ const log = std.log.scoped(.main);
 
 const ipc = @import("ipc.zig");
 const daemon = @import("daemon.zig");
+const config_path = @import("config_path.zig");
 
 const usage =
     \\usage:
-    \\  pivot                 start the daemon
+    \\  pivot [-c <path>]     start the daemon (--config: use this init.lua)
     \\  pivot help            print this help message
     \\  pivot msg <command>   talk to a running daemon
     \\
@@ -23,6 +24,24 @@ fn print_help(io: Io) noreturn {
     std.process.exit(0);
 }
 
+const DaemonArgs = struct { config: ?[]const u8 = null };
+
+fn parseDaemonArgs(args: []const [:0]const u8) ?DaemonArgs {
+    var out: DaemonArgs = .{};
+    var i: usize = 0;
+    while (i < args.len) : (i += 1) {
+        const arg = args[i];
+        if (std.mem.eql(u8, arg, "-c") or std.mem.eql(u8, arg, "--config")) {
+            i += 1;
+            if (i >= args.len) fail("{s} needs a path", .{arg});
+            out.config = args[i];
+        } else if (std.mem.startsWith(u8, arg, "--config=")) {
+            out.config = arg["--config=".len..];
+        } else return null;
+    }
+    return out;
+}
+
 fn fail(comptime fmt: []const u8, args: anytype) noreturn {
     log.err(fmt, args);
     std.process.exit(1);
@@ -36,8 +55,25 @@ pub fn main(init: std.process.Init) !void {
     const path = ipc.socketPath(&path_buf, init.environ_map) catch
         fail("XDG_RUNTIME_DIR is not set", .{});
 
-    // `pivot` -> start the daemon
-    if (args.len == 1) {
+    // Start the daemon
+    if (parseDaemonArgs(args[1..])) |daemon_args| {
+        const config_file = config_path.find(init.arena.allocator(), io, init.environ_map, daemon_args.config) catch |err| switch (err) {
+            error.ConfigFlagNotFound => fail(
+                "--config: '{s}' does not exist or is not a file",
+                .{daemon_args.config.?},
+            ),
+            error.ConfigEnvNotFound => fail(
+                "$PIVOT_CONFIG: '{s}' does not exist or is not a file",
+                .{init.environ_map.get("PIVOT_CONFIG").?},
+            ),
+            else => return err,
+        };
+        if (config_file) |f| {
+            log.info("config: {s} ({t})", .{ f.path, f.source });
+        } else {
+            log.info("no config file found, using defaults", .{});
+        }
+
         daemon.runDaemon(init.gpa, io, path) catch |err| switch (err) {
             error.AlreadyRunning => fail("pivot is already running", .{}),
             else => return err,
