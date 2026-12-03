@@ -20,6 +20,12 @@ pub fn build(b: *std.Build) void {
         .profile = .core,
     });
 
+    const zlua = b.dependency("zlua", .{
+        .target = target,
+        .optimize = optimize,
+        .lang = .luajit,
+    });
+
     const exe_mod = b.addModule("pivot", .{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
@@ -28,6 +34,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "wayland", .module = wayland },
             .{ .name = "gl", .module = gl },
+            .{ .name = "zlua", .module = zlua.module("zlua") },
         },
     });
 

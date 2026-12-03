@@ -12,6 +12,10 @@
             .url = "git+https://github.com/castholm/zigglgen?ref=master#41963ef61c7bf7099123332ece8e0633ab50ee6d",
             .hash = "zigglgen-0.6.0-ziggli7MLwAs8tDn3K7yI_GLDra1zd1tNoUidz2e2IMd",
         },
+        .zlua = .{
+            .url = "git+https://github.com/natecraddock/ziglua?ref=main#89b445c92113170c4ca2ff16b256cd24f300c743",
+            .hash = "zlua-0.1.0-hGRpC1yrBQD9E43yOh9oeuNDrmg2hQwCD_3GmJdI1bCn",
+        },
     },
     .paths = .{
         "build.zig",
