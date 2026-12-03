@@ -16,17 +16,6 @@ Being fully customizable using CSS and custom plugins, this is a ultimate build 
 - Fully customizable interface look via CSS
 - Lazy loading plugins
 
-# Roadmap (0.1.0)
-
-- [x] Project setup: Clear exit setup + basic app loop
-- [x] Message handling via IPC
-- [x] Make a binding for EGL
-- [x] Open a basic layer shell client and clear it with OpenGL
-- [x] Scan for the Lua config entry file (init.lua)
-- [ ] Start a LuaJIT VM for the config
-- [ ] Implement a interface framework
-- [ ] Integrate the Lua API
-
 # Building from source
 
 To build from source, you need the wayland headers, wayland client, wayland egl and opengl packages of your system. Ofc, you also need the Zig tooling, especially the Zig 0.17.x compiler. Git is optional in case you download the project as a zip.
