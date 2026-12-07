@@ -10,7 +10,7 @@ const Client = @import("client.zig").Client;
 const Panel = @import("panel.zig").Panel;
 const Gfx = @import("gfx.zig").Gfx;
 const Config = @import("config.zig").Config;
-const Lua = @import("zlua").Lua;
+const Host = @import("host.zig").Host;
 
 var wake_fd: posix.fd_t = -1;
 
@@ -24,6 +24,7 @@ const State = struct {
     client: *Client,
     gfx: *Gfx,
     config: *Config,
+    host: Host,
 
     panel: ?*Panel = null,
     quit: bool = false,
@@ -101,15 +102,11 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
 
     const config: *Config = try gpa.create(Config);
     defer gpa.destroy(config);
-    config.* = .{ .panel = .{ .height = 960 } };
 
-    const lua = try Lua.init(gpa);
-    defer lua.deinit();
+    var host = try Host.init(gpa);
+    defer host.deinit();
 
-    lua.pushInteger(42);
-    log.info("LuaJIT VM result: {}\n", .{try lua.toInteger(1)});
-
-    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = config };
+    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = config, .host = host };
     defer state.hide();
 
     while (!state.quit) {
