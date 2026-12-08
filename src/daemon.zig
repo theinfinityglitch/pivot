@@ -104,7 +104,7 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8, config_file: ?Found) 
     const config: *Config = try gpa.create(Config);
     defer gpa.destroy(config);
 
-    var host = try Host.init(gpa);
+    var host = try Host.init(gpa, config);
     defer host.deinit();
 
     if (config_file) |file| {

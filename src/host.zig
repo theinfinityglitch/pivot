@@ -4,6 +4,7 @@ const log = std.log.scoped(.host);
 const zlua = @import("zlua");
 const Lua = zlua.Lua;
 const lua_api = @import("lua_api.zig");
+const Config = @import("config.zig").Config;
 
 pub const Error = error{
     /// The file doesn't exist or can't be read.
@@ -18,11 +19,11 @@ pub const Error = error{
 pub const Host = struct {
     lua: *Lua,
 
-    pub fn init(allocator: std.mem.Allocator) !Host {
+    pub fn init(allocator: std.mem.Allocator, config: *Config) !Host {
         const lua = try Lua.init(allocator);
         errdefer lua.deinit();
         lua.openLibs();
-        lua_api.register(lua);
+        lua_api.register(lua, config);
         return .{ .lua = lua };
     }
 
