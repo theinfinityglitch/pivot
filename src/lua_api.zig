@@ -26,6 +26,10 @@ fn getConfig(lua: *Lua) *Config {
 /// Test function to log via API.
 fn pivotLog(lua: *Lua) i32 {
     const message = lua.checkString(1);
-    log.info("{s}", .{message});
+    std.log.scoped(.script).info("{s}", .{message});
     return 0;
 }
+
+// fn pivotWindow(lua: *Lua) i32 {
+//     const tree = getConfig(lua);
+// }
