@@ -3,6 +3,7 @@ const log = std.log.scoped(.host);
 
 const zlua = @import("zlua");
 const Lua = zlua.Lua;
+const lua_api = @import("lua_api.zig");
 
 pub const Error = error{
     /// The file doesn't exist or can't be read.
@@ -21,6 +22,7 @@ pub const Host = struct {
         const lua = try Lua.init(allocator);
         errdefer lua.deinit();
         lua.openLibs();
+        lua_api.register(lua);
         return .{ .lua = lua };
     }
 
