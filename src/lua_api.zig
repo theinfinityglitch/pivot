@@ -30,6 +30,34 @@ fn pivotLog(lua: *Lua) i32 {
     return 0;
 }
 
-// fn pivotWindow(lua: *Lua) i32 {
-//     const tree = getConfig(lua);
-// }
+/// A fixed buffer holding the message of the error being raised.
+const Diag = struct {
+    buf: [255:0]u8 = undefined,
+
+    fn fail(self: *Diag, comptime fmt: []const u8, args: anytype) error{Invalid} {
+        const out = std.fmt.bufPrint(self.buf[0..], fmt, args) catch self.buf[0..];
+        self.buf[out.len] = 0;
+        return error.Invalid;
+    }
+
+    fn cstr(self: *const Diag) [*:0]const u8 {
+        return &self.buf;
+    }
+};
+
+/// Raises the Lua error described by `diag`.
+fn raise(lua: *Lua, diag: *const Diag) noreturn {
+    lua.raiseErrorStr("%s", .{diag.cstr()});
+}
+
+fn pivotWindow(lua: *Lua) i32 {
+    var diag: Diag = .{};
+    return pivotWindowImpl(lua, &diag) catch raise(lua, &diag);
+}
+
+fn pivotWindowImpl(lua: *Lua, diag: *Diag) error{Invalid}!i32 {
+    const config = getConfig(lua);
+    const parsed = try parsePanelOptions(lua, 1, diag);
+}
+
+fn parsePanelOptions(lua: *Lua, table_index: i32, diag: *Diag) error{Invalid}!Config.Panel {}
