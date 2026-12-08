@@ -11,6 +11,7 @@ const Panel = @import("panel.zig").Panel;
 const Gfx = @import("gfx.zig").Gfx;
 const Config = @import("config.zig").Config;
 const Host = @import("host.zig").Host;
+const Found = @import("config_path.zig").Found;
 
 var wake_fd: posix.fd_t = -1;
 
@@ -78,7 +79,7 @@ const State = struct {
     }
 };
 
-pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
+pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8, config_file: ?Found) !void {
     const rc = linux.eventfd(0, linux.EFD.CLOEXEC | linux.EFD.NONBLOCK);
     if (linux.errno(rc) != .SUCCESS) return error.EventFdFailed;
     wake_fd = @intCast(rc);
@@ -105,6 +106,12 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
 
     var host = try Host.init(gpa);
     defer host.deinit();
+
+    if (config_file) |file| {
+        const guard_path = try gpa.dupeSentinel(u8, file.path, 0);
+        defer gpa.free(guard_path);
+        try host.runFile(guard_path);
+    }
 
     var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = config, .host = host };
     defer state.hide();

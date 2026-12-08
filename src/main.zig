@@ -74,7 +74,7 @@ pub fn main(init: std.process.Init) !void {
             log.info("no config file found, using defaults", .{});
         }
 
-        daemon.runDaemon(init.gpa, io, path) catch |err| switch (err) {
+        daemon.runDaemon(init.gpa, io, path, config_file) catch |err| switch (err) {
             error.AlreadyRunning => fail("pivot is already running", .{}),
             else => return err,
         };
