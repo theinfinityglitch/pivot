@@ -10,7 +10,8 @@ const Client = @import("client.zig").Client;
 const Panel = @import("panel.zig").Panel;
 const Gfx = @import("gfx.zig").Gfx;
 const Config = @import("config.zig").Config;
-const Lua = @import("zlua").Lua;
+const Host = @import("host.zig").Host;
+const Found = @import("config_path.zig").Found;
 
 var wake_fd: posix.fd_t = -1;
 
@@ -24,6 +25,7 @@ const State = struct {
     client: *Client,
     gfx: *Gfx,
     config: *Config,
+    host: Host,
 
     panel: ?*Panel = null,
     quit: bool = false,
@@ -77,7 +79,7 @@ const State = struct {
     }
 };
 
-pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
+pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8, config_file: ?Found) !void {
     const rc = linux.eventfd(0, linux.EFD.CLOEXEC | linux.EFD.NONBLOCK);
     if (linux.errno(rc) != .SUCCESS) return error.EventFdFailed;
     wake_fd = @intCast(rc);
@@ -101,15 +103,17 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8) !void {
 
     const config: *Config = try gpa.create(Config);
     defer gpa.destroy(config);
-    config.* = .{ .panel = .{ .height = 960 } };
 
-    const lua = try Lua.init(gpa);
-    defer lua.deinit();
+    var host = try Host.init(gpa);
+    defer host.deinit();
 
-    lua.pushInteger(42);
-    log.info("LuaJIT VM result: {}\n", .{try lua.toInteger(1)});
+    if (config_file) |file| {
+        const guard_path = try gpa.dupeSentinel(u8, file.path, 0);
+        defer gpa.free(guard_path);
+        try host.runFile(guard_path);
+    }
 
-    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = config };
+    var state: State = .{ .gpa = gpa, .client = &client, .gfx = &gfx, .config = config, .host = host };
     defer state.hide();
 
     while (!state.quit) {
