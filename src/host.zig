@@ -3,7 +3,7 @@ const log = std.log.scoped(.host);
 
 const zlua = @import("zlua");
 const Lua = zlua.Lua;
-const lua_api = @import("lua_api.zig");
+const api = @import("lua_api/api.zig");
 const Config = @import("config.zig").Config;
 
 pub const Error = error{
@@ -23,7 +23,7 @@ pub const Host = struct {
         const lua = try Lua.init(allocator);
         errdefer lua.deinit();
         lua.openLibs();
-        lua_api.register(lua, config);
+        api.register(lua, config);
         return .{ .lua = lua };
     }
 
