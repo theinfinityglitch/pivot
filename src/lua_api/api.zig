@@ -10,7 +10,6 @@ const Config = @import("../config.zig").Config;
 const config_key = "pivot.config";
 
 pub fn register(lua: *Lua, config: *Config) void {
-    std.log.info("height {}", .{config.panel.height});
     lua.pushLightUserdata(config);
     lua.setField(zlua.registry_index, config_key);
 
@@ -52,13 +51,9 @@ fn parsePanelOptions(lua: *Lua, table_index: i32, current: Config.Panel, diag: *
     var panel_options = current;
     const ctx = "pivot.window";
 
-    std.log.info("height {}", .{panel_options.height});
-
     if (try option_readers.optString(lua, table_index, "namespace", ctx, diag)) |value| panel_options.namespace = value;
     if (try option_readers.optInt(lua, table_index, "width", 0, 65535, ctx, diag)) |value| panel_options.width = @intCast(value);
     if (try option_readers.optInt(lua, table_index, "height", 0, 65535, ctx, diag)) |value| panel_options.height = @intCast(value);
-
-    std.log.info("height {}", .{panel_options.height});
 
     return panel_options;
 }

@@ -99,7 +99,6 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8, config_file: ?Found) 
 
     var server = try ipc.Server.init(io, path);
     defer server.deinit(); // closes the listener and removes the socket file
-    log.info("listening on {s}", .{path});
 
     const config = try Config.init(gpa);
     defer config.deinit();
