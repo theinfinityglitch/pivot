@@ -101,10 +101,8 @@ pub fn runDaemon(gpa: Allocator, io: Io, path: []const u8, config_file: ?Found) 
     defer server.deinit(); // closes the listener and removes the socket file
     log.info("listening on {s}", .{path});
 
-    const config: *Config = try gpa.create(Config);
-    defer gpa.destroy(config);
-
-    std.log.info("height {}", .{config.panel.height});
+    const config = try Config.init(gpa);
+    defer config.deinit();
 
     var host = try Host.init(gpa, config);
     defer host.deinit();

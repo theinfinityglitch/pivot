@@ -105,12 +105,11 @@ pub const Panel = struct {
 };
 
 fn layerSurfaceListener(layer_surface: *zwlr.LayerSurfaceV1, event: zwlr.LayerSurfaceV1.Event, panel: *Panel) void {
-    const default_config: Config = .{};
-
+    const defaults: Config.Panel = .{};
     switch (event) {
         .configure => |c| {
-            panel.config.panel.width = if (c.width != 0) c.width else default_config.panel.width;
-            panel.config.panel.height = if (c.height != 0) c.height else default_config.panel.height;
+            panel.config.panel.width = if (c.width != 0) c.width else defaults.width;
+            panel.config.panel.height = if (c.height != 0) c.height else defaults.height;
             layer_surface.ackConfigure(c.serial);
             panel.configured = true;
             panel.needs_redraw = true;
