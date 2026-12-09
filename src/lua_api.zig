@@ -14,6 +14,8 @@ pub fn register(lua: *Lua, config: *Config) void {
     lua.newTable();
     lua.pushFunction(zlua.wrap(pivotLog));
     lua.setField(-2, "log");
+    lua.pushFunction(zlua.wrap(pivotWindow));
+    lua.setField(-2, "window");
     lua.setGlobal("pivot");
 }
 
@@ -58,6 +60,45 @@ fn pivotWindow(lua: *Lua) i32 {
 fn pivotWindowImpl(lua: *Lua, diag: *Diag) error{Invalid}!i32 {
     const config = getConfig(lua);
     const parsed = try parsePanelOptions(lua, 1, diag);
+
+    config.panel = parsed;
+    return 1;
 }
 
-fn parsePanelOptions(lua: *Lua, table_index: i32, diag: *Diag) error{Invalid}!Config.Panel {}
+fn parsePanelOptions(lua: *Lua, table_index: i32, diag: *Diag) error{Invalid}!Config.Panel {
+    var panel_options: Config.Panel = .{};
+    const ctx = "pivot.window";
+
+    if (try optString(lua, table_index, "namespace", ctx, diag)) |value| panel_options.namespace = value;
+    if (try optInt(lua, table_index, "width", 0, 65535, ctx, diag)) |value| panel_options.width = @intCast(value);
+    if (try optInt(lua, table_index, "height", 0, 65535, ctx, diag)) |value| panel_options.height = @intCast(value);
+
+    return panel_options;
+}
+
+fn optString(lua: *Lua, table_index: i32, comptime name: [:0]const u8, ctx: []const u8, diag: *Diag) error{Invalid}!?[:0]const u8 {
+    const field = lua.getField(table_index, name);
+    defer lua.pop(1);
+    switch (field) {
+        .nil => return null,
+        .string => return lua.toString(-1) catch unreachable,
+        else => return diag.fail("{s}: '{s}' must be a string, got {s}", .{ ctx, name, lua.typeName(field) }),
+    }
+}
+
+fn optInt(lua: *Lua, table_index: i32, comptime name: [:0]const u8, min: i64, max: i64, ctx: []const u8, diag: *Diag) error{Invalid}!?i64 {
+    const field = lua.getField(table_index, name);
+    defer lua.pop(1);
+    switch (field) {
+        .nil => return null,
+        .number => {},
+        else => return diag.fail("{s}: '{s}' must be an integer, got {s}", .{ ctx, name, lua.typeName(field) }),
+    }
+    const value = lua.toInteger(-1) catch {
+        return diag.fail("{s}: '{s}' must be a whole number", .{ ctx, name });
+    };
+    if (value < min or value > max) {
+        return diag.fail("{s}: '{s}' must be between {d} and {d}, got {d}", .{ ctx, name, min, max, value });
+    }
+    return value;
+}
