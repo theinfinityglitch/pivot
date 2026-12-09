@@ -1,5 +1,4 @@
 const std = @import("std");
-const log = std.log.scoped(.lua_api);
 
 const zlua = @import("zlua");
 const Lua = zlua.Lua;
@@ -11,6 +10,7 @@ const Config = @import("../config.zig").Config;
 const config_key = "pivot.config";
 
 pub fn register(lua: *Lua, config: *Config) void {
+    std.log.info("height {}", .{config.panel.height});
     lua.pushLightUserdata(config);
     lua.setField(zlua.registry_index, config_key);
 
@@ -42,19 +42,23 @@ fn pivotWindow(lua: *Lua) i32 {
 
 fn pivotWindowImpl(lua: *Lua, diag: *Diag) error{Invalid}!i32 {
     const config = getConfig(lua);
-    const parsed = try parsePanelOptions(lua, 1, diag);
+    const parsed = try parsePanelOptions(lua, 1, config.panel, diag);
 
     config.panel = parsed;
-    return 1;
+    return 0;
 }
 
-fn parsePanelOptions(lua: *Lua, table_index: i32, diag: *Diag) error{Invalid}!Config.Panel {
-    var panel_options: Config.Panel = .{};
+fn parsePanelOptions(lua: *Lua, table_index: i32, current: Config.Panel, diag: *Diag) error{Invalid}!Config.Panel {
+    var panel_options = current;
     const ctx = "pivot.window";
+
+    std.log.info("height {}", .{panel_options.height});
 
     if (try option_readers.optString(lua, table_index, "namespace", ctx, diag)) |value| panel_options.namespace = value;
     if (try option_readers.optInt(lua, table_index, "width", 0, 65535, ctx, diag)) |value| panel_options.width = @intCast(value);
     if (try option_readers.optInt(lua, table_index, "height", 0, 65535, ctx, diag)) |value| panel_options.height = @intCast(value);
+
+    std.log.info("height {}", .{panel_options.height});
 
     return panel_options;
 }
