@@ -1,6 +1,5 @@
 const Lua = @import("zlua").Lua;
-const error_handling = @import("error_handling.zig");
-const Diag = error_handling.Diag;
+const Diag = @import("error_handling.zig").Diag;
 
 pub fn optString(lua: *Lua, table_index: i32, comptime name: [:0]const u8, ctx: []const u8, diag: *Diag) error{Invalid}!?[:0]const u8 {
     const field = lua.getField(table_index, name);
