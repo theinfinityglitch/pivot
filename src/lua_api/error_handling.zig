@@ -2,22 +2,23 @@ const std = @import("std");
 
 const Lua = @import("zlua").Lua;
 
-/// A fixed buffer holding the message of the error being raised.
-pub const Diag = struct {
-    buf: [255:0]u8 = undefined,
+/// Per-call state shared by API implementation and option parsing helpers.
+pub const Context = struct {
+    lua: *Lua,
+    name: []const u8,
+    message: [255:0]u8 = undefined,
 
-    pub fn fail(self: *Diag, comptime fmt: []const u8, args: anytype) error{Invalid} {
-        const out = std.fmt.bufPrint(self.buf[0..], fmt, args) catch self.buf[0..];
-        self.buf[out.len] = 0;
+    pub fn init(lua: *Lua, name: []const u8) Context {
+        return .{ .lua = lua, .name = name };
+    }
+
+    pub fn fail(self: *Context, comptime fmt: []const u8, args: anytype) error{Invalid} {
+        const out = std.fmt.bufPrint(self.message[0..], fmt, args) catch self.message[0..];
+        self.message[out.len] = 0;
         return error.Invalid;
     }
 
-    pub fn cstr(self: *const Diag) [*:0]const u8 {
-        return &self.buf;
+    pub fn raise(self: *const Context) noreturn {
+        self.lua.raiseErrorStr("%s", .{&self.message});
     }
 };
-
-/// Raises the Lua error described by `diag`.
-pub fn raise(lua: *Lua, diag: *const Diag) noreturn {
-    lua.raiseErrorStr("%s", .{diag.cstr()});
-}

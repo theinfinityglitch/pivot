@@ -1,9 +1,8 @@
 const zlua = @import("zlua");
 const Lua = zlua.Lua;
 const option_readers = @import("option_readers.zig");
-const error_handling = @import("error_handling.zig");
-const Diag = error_handling.Diag;
-const Config = @import("../config.zig").Config;
+const Context = @import("error_handling.zig").Context;
+const Panel = @import("../config.zig").Config.Panel;
 const state = @import("state.zig");
 
 pub fn register(lua: *Lua) void {
@@ -12,25 +11,24 @@ pub fn register(lua: *Lua) void {
 }
 
 fn pivotWindow(lua: *Lua) i32 {
-    var diag: Diag = .{};
-    return pivotWindowImpl(lua, &diag) catch error_handling.raise(lua, &diag);
+    var ctx = Context.init(lua, "pivot.window");
+    return pivotWindowImpl(&ctx) catch ctx.raise();
 }
 
-fn pivotWindowImpl(lua: *Lua, diag: *Diag) error{Invalid}!i32 {
-    const config = state.getConfig(lua);
-    const parsed = try parsePanelOptions(lua, 1, config.panel, diag);
+fn pivotWindowImpl(ctx: *Context) error{Invalid}!i32 {
+    const config = state.getConfig(ctx.lua);
+    const parsed = try parsePanelOptions(ctx, 1, config.panel);
 
     config.panel = parsed;
     return 0;
 }
 
-fn parsePanelOptions(lua: *Lua, table_index: i32, current: Config.Panel, diag: *Diag) error{Invalid}!Config.Panel {
+fn parsePanelOptions(ctx: *Context, table_index: i32, current: Panel) error{Invalid}!Panel {
     var panel_options = current;
-    const ctx = "pivot.window";
 
-    if (try option_readers.optString(lua, table_index, "namespace", ctx, diag)) |value| panel_options.namespace = value;
-    if (try option_readers.optInt(lua, table_index, "width", 0, 65535, ctx, diag)) |value| panel_options.width = @intCast(value);
-    if (try option_readers.optInt(lua, table_index, "height", 0, 65535, ctx, diag)) |value| panel_options.height = @intCast(value);
+    if (try option_readers.optString(ctx, table_index, "namespace")) |value| panel_options.namespace = value;
+    if (try option_readers.optInt(ctx, table_index, "width", 0, 65535)) |value| panel_options.width = @intCast(value);
+    if (try option_readers.optInt(ctx, table_index, "height", 0, 65535)) |value| panel_options.height = @intCast(value);
 
     return panel_options;
 }
