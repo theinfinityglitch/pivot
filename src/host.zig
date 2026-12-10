@@ -58,7 +58,7 @@ pub const Host = struct {
         const handler = self.lua.getTop();
 
         self.lua.loadString(source) catch |err| {
-            if (self.log_errors) logLuaError(self.lua, "could not load chunk");
+            logLuaError(self.lua, "could not load chunk");
             return if (err == error.OutOfMemory) error.OutOfMemory else error.ConfigSyntax;
         };
         return self.call(handler);
