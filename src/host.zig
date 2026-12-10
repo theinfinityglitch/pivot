@@ -3,7 +3,7 @@ const log = std.log.scoped(.host);
 
 const zlua = @import("zlua");
 const Lua = zlua.Lua;
-const lua_api = @import("lua_api.zig");
+const api = @import("lua_api/api.zig");
 const Config = @import("config.zig").Config;
 
 pub const Error = error{
@@ -23,7 +23,7 @@ pub const Host = struct {
         const lua = try Lua.init(allocator);
         errdefer lua.deinit();
         lua.openLibs();
-        lua_api.register(lua, config);
+        api.register(lua, config);
         return .{ .lua = lua };
     }
 
@@ -46,6 +46,20 @@ pub const Host = struct {
                 logLuaError(self.lua, "could not load config");
                 return error.ConfigSyntax;
             },
+        };
+        return self.call(handler);
+    }
+
+    pub fn runString(self: *Host, source: [:0]const u8) Error!void {
+        const top = self.lua.getTop();
+        defer self.lua.setTop(top);
+
+        self.lua.pushFunction(zlua.wrap(messageHandler));
+        const handler = self.lua.getTop();
+
+        self.lua.loadString(source) catch |err| {
+            logLuaError(self.lua, "could not load chunk");
+            return if (err == error.OutOfMemory) error.OutOfMemory else error.ConfigSyntax;
         };
         return self.call(handler);
     }

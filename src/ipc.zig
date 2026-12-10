@@ -1,7 +1,10 @@
 const std = @import("std");
 const Io = std.Io;
 const net = Io.net;
+const posix = std.posix;
 const log = std.log.scoped(.ipc);
+
+const request_timeout_ms: i64 = 1000;
 
 pub const Command = enum {
     toggle,
@@ -81,18 +84,42 @@ pub const Server = struct {
     };
 
     /// Accept one client and read its request line. Call when `fd()` is readable.
+    /// Reading is bounded by one total deadline so a partial or slow request
+    /// cannot hold the daemon's event loop indefinitely.
     pub fn accept(s: *Server, out: *Request) !void {
         const stream = try s.listener.accept(s.io);
         errdefer stream.close(s.io);
 
         out.stream = stream;
-        var rbuf: [128]u8 = undefined;
-        var r = stream.reader(s.io, &rbuf);
-        // `null` means the client hung up without sending anything.
-        const line = (try r.interface.takeDelimiter('\n')) orelse "";
-        const n = @min(line.len, out.buf.len);
-        @memcpy(out.buf[0..n], line[0..n]);
-        out.line = out.buf[0..n];
+        const deadline = Io.Clock.awake.now(s.io).addDuration(.fromMilliseconds(request_timeout_ms));
+        var len: usize = 0;
+
+        while (true) {
+            const now = Io.Clock.awake.now(s.io);
+            const remaining_ns = now.durationTo(deadline).nanoseconds;
+            if (remaining_ns <= 0) return error.RequestTimedOut;
+
+            const timeout_ms: i32 = @intCast(@max(
+                1,
+                @divTrunc(remaining_ns + std.time.ns_per_ms - 1, std.time.ns_per_ms),
+            ));
+            var fds = [_]posix.pollfd{.{
+                .fd = stream.socket.handle,
+                .events = posix.POLL.IN,
+                .revents = 0,
+            }};
+            if (try posix.poll(&fds, timeout_ms) == 0) return error.RequestTimedOut;
+
+            var byte: [1]u8 = undefined;
+            const n = try posix.read(stream.socket.handle, &byte);
+            if (n == 0) return error.IncompleteRequest;
+            if (byte[0] == '\n') break;
+            if (len == out.buf.len) return error.RequestTooLong;
+            out.buf[len] = byte[0];
+            len += 1;
+        }
+
+        out.line = out.buf[0..len];
         out.command = Command.parse(out.line);
     }
 };
