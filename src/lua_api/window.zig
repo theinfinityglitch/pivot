@@ -19,7 +19,9 @@ fn pivotWindowImpl(ctx: *Context) error{Invalid}!i32 {
     const config = state.getConfig(ctx.lua);
     const parsed = try parsePanelOptions(ctx, 1, config.panel);
 
-    config.panel = parsed;
+    config.updatePanel(parsed) catch {
+        return ctx.fail("{s}: out of memory while storing namespace", .{ctx.name});
+    };
     return 0;
 }
 
