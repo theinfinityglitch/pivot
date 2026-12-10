@@ -20,7 +20,7 @@ fn pivotWindowImpl(ctx: *Context) error{Invalid}!i32 {
     const parsed = try parsePanelOptions(ctx, 1, config.panel);
 
     config.updatePanel(parsed) catch {
-        return ctx.fail("{s}: out of memory while storing namespace", .{ctx.name});
+        return ctx.fail("out of memory while storing namespace", .{});
     };
     return 0;
 }

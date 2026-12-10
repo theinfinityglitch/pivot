@@ -13,7 +13,7 @@ pub const Context = struct {
     }
 
     pub fn fail(self: *Context, comptime fmt: []const u8, args: anytype) error{Invalid} {
-        const out = std.fmt.bufPrint(self.message[0..], fmt, args) catch self.message[0..];
+        const out = std.fmt.bufPrint(self.message[0..], "{s}: " ++ fmt, .{self.name} ++ args) catch self.message[0..];
         self.message[out.len] = 0;
         return error.Invalid;
     }
