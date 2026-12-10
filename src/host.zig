@@ -50,6 +50,20 @@ pub const Host = struct {
         return self.call(handler);
     }
 
+    pub fn runString(self: *Host, source: [:0]const u8) Error!void {
+        const top = self.lua.getTop();
+        defer self.lua.setTop(top);
+
+        self.lua.pushFunction(zlua.wrap(messageHandler));
+        const handler = self.lua.getTop();
+
+        self.lua.loadString(source) catch |err| {
+            if (self.log_errors) logLuaError(self.lua, "could not load chunk");
+            return if (err == error.OutOfMemory) error.OutOfMemory else error.ConfigSyntax;
+        };
+        return self.call(handler);
+    }
+
     /// Calls the chunk on top of the stack in protected mode.
     fn call(self: *Host, handler: i32) Error!void {
         self.lua.protectedCall(.{ .msg_handler = handler }) catch |err| {
