@@ -19,6 +19,7 @@ pub const Panel = struct {
     surface: *wl.Surface,
     layer_surface: *zwlr.LayerSurfaceV1,
     target: ?Target = null,
+    size: Size = .{},
 
     configured: bool = false,
     closed: bool = false,
@@ -29,6 +30,11 @@ pub const Panel = struct {
         surface: egl.Surface,
         width: u32,
         height: u32,
+    };
+
+    const Size = struct {
+        width: u32 = 0,
+        height: u32 = 0,
     };
 
     pub fn create(gpa: Allocator, client: *Client, gfx: *Gfx, config: *Config) !*Panel {
@@ -72,10 +78,10 @@ pub const Panel = struct {
         if (self.target == null) try self.createTarget();
         const target = &self.target.?;
 
-        if (target.width != self.config.panel.width or target.height != self.config.panel.height) {
-            target.window.resize(@intCast(self.config.panel.width), @intCast(self.config.panel.height), 0, 0);
-            target.width = self.config.panel.width;
-            target.height = self.config.panel.height;
+        if (target.width != self.size.width or target.height != self.size.height) {
+            target.window.resize(@intCast(self.size.width), @intCast(self.size.height), 0, 0);
+            target.width = self.size.width;
+            target.height = self.size.height;
         }
 
         gl.Viewport(0, 0, @intCast(target.width), @intCast(target.height));
@@ -88,8 +94,8 @@ pub const Panel = struct {
     fn createTarget(self: *Panel) !void {
         const window = try wl.EglWindow.create(
             self.surface,
-            @intCast(self.config.panel.width),
-            @intCast(self.config.panel.height),
+            @intCast(self.size.width),
+            @intCast(self.size.height),
         );
         errdefer window.destroy();
         const surface = try self.gfx.createSurface(window);
@@ -98,8 +104,8 @@ pub const Panel = struct {
         self.target = .{
             .window = window,
             .surface = surface,
-            .width = self.config.panel.width,
-            .height = self.config.panel.height,
+            .width = self.size.width,
+            .height = self.size.height,
         };
     }
 };
@@ -108,8 +114,22 @@ fn layerSurfaceListener(layer_surface: *zwlr.LayerSurfaceV1, event: zwlr.LayerSu
     const defaults: Config.Panel = .{};
     switch (event) {
         .configure => |c| {
-            panel.config.panel.width = if (c.width != 0) c.width else defaults.width;
-            panel.config.panel.height = if (c.height != 0) c.height else defaults.height;
+            const requested = panel.config.panel;
+
+            panel.size.width = if (c.width != 0)
+                c.width
+            else if (requested.width != 0)
+                requested.width
+            else
+                defaults.width;
+
+            panel.size.height = if (c.height != 0)
+                c.height
+            else if (requested.height != 0)
+                requested.height
+            else
+                defaults.height;
+
             layer_surface.ackConfigure(c.serial);
             panel.configured = true;
             panel.needs_redraw = true;
