@@ -11,6 +11,23 @@ const Client = @import("client.zig").Client;
 const Gfx = @import("gfx.zig").Gfx;
 const Config = @import("config.zig").Config;
 
+const vertexShaderSource =
+    \\#version 330 core
+    \\layout (location = 0) in vec3 aPos;
+    \\void main()
+    \\{
+    \\   gl_Position = vec4(aPos.x, aPos.y, aPos.z, 1.0);
+    \\}
+;
+const fragmentShaderSource =
+    \\#version 330 core
+    \\out vec4 FragColor;
+    \\void main()
+    \\{
+    \\   FragColor = vec4(1.0f, 0.5f, 0.2f, 1.0f);
+    \\}
+;
+
 pub const Panel = struct {
     gpa: Allocator,
     gfx: *Gfx,
@@ -24,6 +41,10 @@ pub const Panel = struct {
     configured: bool = false,
     closed: bool = false,
     needs_redraw: bool = false,
+
+    // Idk where to put these rn
+    shader_program: u32,
+    vao: u32,
 
     const Target = struct {
         window: *wl.EglWindow,
@@ -47,7 +68,15 @@ pub const Panel = struct {
         const layer_surface = try client.layer_shell.getLayerSurface(surface, null, .overlay, config.panel.namespace);
         errdefer layer_surface.destroy();
 
-        panel.* = .{ .gpa = gpa, .gfx = gfx, .config = config, .surface = surface, .layer_surface = layer_surface };
+        panel.* = .{
+            .gpa = gpa,
+            .gfx = gfx,
+            .config = config,
+            .surface = surface,
+            .layer_surface = layer_surface,
+            .shader_program = 0,
+            .vao = 0,
+        };
         layer_surface.setListener(*Panel, layerSurfaceListener, panel);
 
         layer_surface.setSize(config.panel.width, config.panel.height);
@@ -88,6 +117,10 @@ pub const Panel = struct {
         gl.ClearColor(0.074, 0.074, 0.092, 1.0);
         gl.Clear(gl.COLOR_BUFFER_BIT);
 
+        gl.UseProgram(self.shader_program);
+        gl.BindVertexArray(self.vao);
+        gl.DrawArrays(gl.TRIANGLES, 0, 3);
+
         try self.gfx.swap(target.surface);
     }
 
@@ -101,6 +134,48 @@ pub const Panel = struct {
         const surface = try self.gfx.createSurface(window);
         errdefer self.gfx.destroySurface(surface);
         try self.gfx.bind(surface);
+
+        // Create and compile shaders
+        // I'm pretty sure that this is the worst place to put it. But oh well
+        const vertex_shader = gl.CreateShader(gl.VERTEX_SHADER);
+        gl.ShaderSource(vertex_shader, 1, @ptrCast(&vertexShaderSource), null);
+        gl.CompileShader(vertex_shader);
+
+        const fragment_shader = gl.CreateShader(gl.FRAGMENT_SHADER);
+        gl.ShaderSource(fragment_shader, 1, @ptrCast(&fragmentShaderSource), null);
+        gl.CompileShader(fragment_shader);
+
+        // Create the shader program and link
+        const shader_program = gl.CreateProgram();
+        gl.AttachShader(shader_program, vertex_shader);
+        gl.AttachShader(shader_program, fragment_shader);
+        gl.LinkProgram(shader_program);
+
+        // Clean up shaders
+        gl.DeleteShader(vertex_shader);
+        gl.DeleteShader(fragment_shader);
+
+        const vertices = [_]f32{
+            -0.5, -0.5, 0.0, // Bottom left
+            0.5, -0.5, 0.0, // Bottom right
+            0.0, 0.5, 0.0, // Top
+        };
+
+        var vao: gl.uint = 0;
+        var vbo: gl.uint = 0;
+        gl.GenVertexArrays(1, @ptrCast(&vao));
+        gl.GenBuffers(1, @ptrCast(&vbo));
+
+        gl.BindVertexArray(vao);
+        gl.BindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.BufferData(gl.ARRAY_BUFFER, @sizeOf(@TypeOf(vertices)), &vertices, gl.STATIC_DRAW);
+
+        gl.VertexAttribPointer(0, 3, gl.FLOAT, gl.FALSE, 3 * @sizeOf(f32), 0);
+        gl.EnableVertexAttribArray(0);
+
+        self.shader_program = shader_program;
+        self.vao = vao;
+
         self.target = .{
             .window = window,
             .surface = surface,
